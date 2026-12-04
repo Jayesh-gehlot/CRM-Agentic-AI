@@ -1,40 +1,92 @@
-
-from typing import Any, Generic, TypeVar
-
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import DeclarativeBase
 
 
-ModelType = TypeVar("ModelType", bound=DeclarativeBase)
+class BaseRepository:
 
+    def __init__(self, db: AsyncSession, model):
 
-class BaseRepository(Generic[ModelType]):
-
-    def __init__(self, db: AsyncSession, model: type[ModelType]):
         self.db = db
         self.model = model
 
     # Find one record
-    async def find_one(self, **filters: Any) -> ModelType | None:
+    async def find_one(self, **filters):
 
-        query = select(self.model).filter_by(**filters)
+        result = await self.db.execute(
+            select(self.model).filter_by(**filters)
+        )
 
-        result = await self.db.execute(query)
-
-        return result.scalars().first()
+        return result.scalar_one_or_none()
 
     # Find all records
-    async def find_all(self, **filters: Any) -> list[ModelType]:
+    async def find_all(self, **filters):
 
-        query = select(self.model).filter_by(**filters)
+        result = await self.db.execute(
+            select(self.model).filter_by(**filters)
+        )
+
+        return result.scalars().all()
+
+    # Find records using a list of IDs
+    async def find_by_ids(self, ids: list[int]):
+
+        if not ids:
+            return []
+
+        result = await self.db.execute(
+            select(self.model).where(
+                self.model.id.in_(ids)
+            )
+        )
+
+        return result.scalars().all()
+
+    # Find one record with relationships loaded
+    async def find_one_with_options(self, *options, **filters):
+
+        result = await self.db.execute(
+            select(self.model)
+            .options(*options)
+            .filter_by(**filters)
+        )
+
+        return result.scalar_one_or_none()
+
+    # Find all records with relationships loaded
+    async def find_all_with_options(self, *options, **filters):
+
+        result = await self.db.execute(
+            select(self.model)
+            .options(*options)
+            .filter_by(**filters)
+        )
+
+        return result.scalars().all()
+    
+    async def find_all_ordered(self, *options, order_by=None, **filters):
+
+        query = (
+            select(self.model)
+            .options(*options)
+            .filter_by(**filters)
+        )
+
+        if order_by is not None:
+            query = query.order_by(order_by)
 
         result = await self.db.execute(query)
 
-        return list(result.scalars().all())
+        return result.scalars().all()
+    
+    # Delete multiple records
+    async def delete_many(self, **filters):
 
-    # Create a record
-    async def create(self, **data: Any) -> ModelType:
+        await self.db.execute(
+            delete(self.model).filter_by(**filters)
+        )
+
+    # Create
+    async def create(self, **data):
 
         obj = self.model(**data)
 
@@ -44,8 +96,8 @@ class BaseRepository(Generic[ModelType]):
 
         return obj
 
-    # Update a record
-    async def update(self,obj: ModelType, **data: Any,) -> ModelType:
+    # Update
+    async def update(self, obj, **data):
 
         for key, value in data.items():
             setattr(obj, key, value)
@@ -54,8 +106,8 @@ class BaseRepository(Generic[ModelType]):
 
         return obj
 
-    # Delete a record
-    async def delete(self, obj: ModelType) -> None:
+    # Delete one record
+    async def delete(self, obj):
 
         await self.db.delete(obj)
 
