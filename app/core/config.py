@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535)
 
     log_level: str = "INFO"
+    
+    database_url: str = Field(validation_alias="DATABASE_URL")
+    
+    admin_email: str = Field(validation_alias="ADMIN_EMAIL")
+    admin_full_name: str = Field(validation_alias="ADMIN_FULL_NAME")
+    admin_initial_password: str = Field(validation_alias="ADMIN_INITIAL_PASSWORD")
 
     model_config = SettingsConfigDict(
         env_file=".env",
