@@ -1,14 +1,14 @@
-
 from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
     DateTime,
+    ForeignKey,
     Integer,
     String,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
 
@@ -39,6 +39,13 @@ class AdminUser(Base):
         nullable=False,
     )
 
+    # Nullable for existing superadmin accounts
+    role_id: Mapped[int | None] = mapped_column(
+        ForeignKey("roles.id"),
+        nullable=True,
+        index=True,
+    )
+
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
@@ -62,4 +69,16 @@ class AdminUser(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+
+    # Relationships
+    role = relationship(
+        "Role",
+        back_populates="users",
+    )
+
+    user_permissions = relationship(
+        "UserPermission",
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
