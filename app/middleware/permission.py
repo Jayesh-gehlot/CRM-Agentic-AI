@@ -10,16 +10,16 @@ from app.models import (
     UserPermission,
 )
 
-# from app.core.dependencies import get_current_admin_user
+from app.core.dependencies import get_current_admin_user
 
 
 def auth_middleware(module_slug: str,permission_slug: str,):
-
+    
     async def authenticate_and_authorize(
         db: AsyncSession = Depends(get_db),
         current_user: AdminUser = Depends(get_current_admin_user),
     ):
-
+        
         # 1. Check user status
         if not current_user.is_active:
             raise HTTPException(
@@ -30,6 +30,7 @@ def auth_middleware(module_slug: str,permission_slug: str,):
         # 2. Superadmin access
         if current_user.is_superadmin:
             return current_user
+
 
         # 3. Check individual user permission
         result = await db.execute(
@@ -50,9 +51,10 @@ def auth_middleware(module_slug: str,permission_slug: str,):
             )
             .limit(1)
         )
-
+                    
         has_permission = result.scalar_one_or_none()
 
+        
         if has_permission is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
